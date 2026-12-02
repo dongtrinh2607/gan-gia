@@ -53,6 +53,12 @@
   #cam .top .sp{flex:1}
   #cam .ctl{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;width:100%;max-width:520px;font-size:13px}
   #cam .ctl input{width:100%;accent-color:#ffd43b}
+  .filters{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;width:100%;max-width:520px}
+  .filters::-webkit-scrollbar{display:none}
+  .filters button{flex:none;font-size:13px;padding:7px 12px;border-radius:999px}
+  .filters button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  #cam .filters button{background:rgba(255,255,255,.14);color:#fff;border:0}
+  #cam .filters button.on{background:#ffd43b;color:#111}
   #cam .ratios{display:flex;gap:6px}
   #cam .ratios button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35);padding:6px 12px;font-size:13px}
   #cam .ratios button.on{background:#fff;color:#111}
@@ -109,6 +115,7 @@
   <section class="card hide" id="adjCard">
     <div style="display:flex;align-items:center;margin-bottom:10px"><b style="font-size:15px">🎚 Chỉnh ảnh</b>
       <button id="adjReset" style="margin-left:auto;font-size:13px;padding:6px 10px">Đặt lại</button></div>
+    <div class="filters" id="adjFilters" style="margin-bottom:12px"></div>
     <div class="adj">
       <span>☀ Sáng</span><input type="range" id="aB" min="50" max="160" value="100"><output id="oB">0</output>
       <span>◐ Tương phản</span><input type="range" id="aC" min="50" max="160" value="100"><output id="oC">0</output>
@@ -173,6 +180,7 @@
       <span id="lZoom" class="hide">🔍 Zoom</span><input type="range" id="cZoom" class="hide" step="0.1"><span id="vZoom" class="hide"></span>
       <span id="lExp" class="hide">☀ Sáng</span><input type="range" id="cExp" class="hide"><span id="vExp" class="hide"></span>
     </div>
+    <div class="filters" id="camFilters"></div>
     <div class="ratios" id="ratios">
       <button data-r="0.75" class="on">3:4</button><button data-r="1">1:1</button><button data-r="0.5625">9:16</button><button data-r="0">Đầy</button>
     </div>
@@ -225,8 +233,50 @@ function fmtPrice(v){
 // ---- Ảnh ----
 // img: ảnh gốc (Image hoặc canvas); base: ảnh đã chỉnh sáng/màu, chỉ tính lại khi đổi ảnh hoặc kéo thanh chỉnh
 let base = null;
+
+// ---- Bộ lọc màu ----
+const FILTERS = [
+  { k:'goc',      n:'Gốc',        b:100, c:100, s:100, w:0 },
+  { k:'sang',     n:'Sáng trong', b:115, c:95,  s:105, w:0 },
+  { k:'tuoi',     n:'Tươi',       b:105, c:112, s:135, w:0 },
+  { k:'am',       n:'Ấm',         b:105, c:100, s:110, w:20 },
+  { k:'lanh',     n:'Lạnh',       b:105, c:102, s:95,  w:-20 },
+  { k:'mem',      n:'Mềm',        b:110, c:85,  s:90,  w:6 },
+  { k:'studio',   n:'Studio',     b:112, c:118, s:108, w:0 },
+  { k:'codien',   n:'Cổ điển',    b:100, c:95,  s:85,  w:8, sepia:35 },
+  { k:'dentrang', n:'Đen trắng',  b:105, c:118, s:0,   w:0 },
+];
+let sepia = 0;
+cfg.filter = cfg.filter || 'goc';
+const filterOf = (k) => FILTERS.find(f=>f.k===k) || FILTERS[0];
+// CSS gần đúng để xem trực tiếp trên camera (ấm/lạnh mô phỏng bằng sepia/hue)
+function cssFilter(f){
+  let s = `brightness(${f.b}%) contrast(${f.c}%) saturate(${f.s}%)`;
+  if(f.sepia) s += ` sepia(${f.sepia}%)`;
+  if(f.w > 0) s += ` sepia(${f.w*0.8}%)`;
+  if(f.w < 0) s += ` hue-rotate(${f.w*0.5}deg) saturate(105%)`;
+  return s;
+}
+function renderFilters(){
+  ['camFilters','adjFilters'].forEach(id=>{
+    const box=$(id); box.textContent='';
+    FILTERS.forEach(f=>{ const b=document.createElement('button'); b.textContent=f.n; b.dataset.k=f.k;
+      b.className = f.k===cfg.filter ? 'on' : ''; box.appendChild(b); });
+    const on = box.querySelector('.on'); // cuộn hàng để thấy bộ lọc đang chọn
+    if(on) box.scrollLeft = on.offsetLeft - box.clientWidth/2 + on.offsetWidth/2;
+  });
+}
+function pickFilter(k, {apply=true}={}){
+  cfg.filter = k; persist(); renderFilters();
+  const f = filterOf(k);
+  $('camVideo').style.filter = k==='goc' ? '' : cssFilter(f);
+  if(apply){ $('aB').value=f.b; $('aC').value=f.c; $('aS').value=f.s; $('aW').value=f.w; sepia=f.sepia||0; showAdj();
+    if(img){ rebuildBase(); draw(); } }
+}
+['camFilters','adjFilters'].forEach(id=>$(id).onclick=(e)=>{ const b=e.target.closest('button'); if(b) pickFilter(b.dataset.k); });
+
 function setImage(src){
-  img = src; ['aB','aC','aS'].forEach(id=>$(id).value=100); $('aW').value=0; showAdj();
+  img = src; pickFilter(cfg.filter);
   rebuildBase(); draw(); ['save','share','next'].forEach(id=>$(id).disabled=false);
   $('adjCard').classList.remove('hide');
   $('stage').scrollIntoView({behavior:'smooth',block:'start'});
@@ -251,7 +301,7 @@ function showAdj(){
 }
 let adjTimer = 0;
 ['aB','aC','aS','aW'].forEach(id=>$(id).oninput=()=>{ showAdj(); cancelAnimationFrame(adjTimer); adjTimer=requestAnimationFrame(()=>{ rebuildBase(); draw(); }); });
-$('adjReset').onclick=()=>{ ['aB','aC','aS'].forEach(id=>$(id).value=100); $('aW').value=0; showAdj(); rebuildBase(); draw(); };
+$('adjReset').onclick=()=>pickFilter('goc');
 
 function rebuildBase(){
   if(!img) return;
@@ -262,19 +312,21 @@ function rebuildBase(){
   base = document.createElement('canvas'); base.width=W; base.height=H;
   const g = base.getContext('2d');
   const b=+$('aB').value, c=+$('aC').value, s=+$('aS').value, w=+$('aW').value;
-  const plain = b===100 && c===100 && s===100;
-  if(!plain && 'filter' in g){ g.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%)`; }
+  const plain = b===100 && c===100 && s===100 && !sepia;
+  if(!plain && 'filter' in g){ g.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%)` + (sepia?` sepia(${sepia}%)`:''); }
   g.drawImage(img,0,0,W,H); g.filter='none';
   const needPixels = w!==0 || (!plain && !('filter' in g));
   if(needPixels){
     const d = g.getImageData(0,0,W,H), p = d.data;
-    const fb=b/100, fc=c/100, fs=s/100, manual=!plain && !('filter' in g);
+    const fb=b/100, fc=c/100, fs=s/100, fp=sepia/100, manual=!plain && !('filter' in g);
     for(let i=0;i<p.length;i+=4){
       let r=p[i], gg=p[i+1], bb=p[i+2];
       if(manual){
         r*=fb; gg*=fb; bb*=fb;
         r=(r-128)*fc+128; gg=(gg-128)*fc+128; bb=(bb-128)*fc+128;
         const l=0.299*r+0.587*gg+0.114*bb; r=l+(r-l)*fs; gg=l+(gg-l)*fs; bb=l+(bb-l)*fs;
+        if(fp){ const sr=.393*r+.769*gg+.189*bb, sg=.349*r+.686*gg+.168*bb, sb=.272*r+.534*gg+.131*bb;
+          r+= (sr-r)*fp; gg+=(sg-gg)*fp; bb+=(sb-bb)*fp; }
       }
       r+=w*0.6; bb-=w*0.6;
       p[i]=r; p[i+1]=gg; p[i+2]=bb;
@@ -367,7 +419,7 @@ const saveCam = () => { try { localStorage.setItem('gangia_cam', JSON.stringify(
 async function openCam(){
   if(!navigator.mediaDevices?.getUserMedia){ $('camFile').click(); return; } // máy không hỗ trợ → dùng camera của máy
   $('cam').classList.remove('hide'); document.body.style.overflow='hidden';
-  syncCamUI();
+  syncCamUI(); pickFilter(cfg.filter, {apply:false});
   try { await startStream(); }
   catch(e){ closeCam(); toast('Không mở được camera trong app, chuyển sang camera của máy'); $('camFile').click(); }
 }
@@ -458,7 +510,7 @@ $('share').onclick = async () => {
   if(navigator.canShare && navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f]}); }catch{} }
   else { $('save').click(); }
 };
-renderSizes();
+renderSizes(); renderFilters();
 
 // ---- Cài app (PWA) ----
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
