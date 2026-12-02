@@ -32,7 +32,34 @@
   .chip{padding:9px 0;width:calc((100% - 30px)/6);font-size:15px;border-radius:10px}
   .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   .seg{display:flex;gap:6px;flex-wrap:wrap}
-  .seg button{flex:1;font-size:14px;padding:9px 6px}
+  .seg button{flex:1 1 28%;font-size:14px;padding:9px 6px}
+  /* Chỉnh ảnh */
+  .adj{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center;font-size:14px}
+  .adj input[type=range]{width:100%;accent-color:var(--acc)}
+  .adj output{min-width:40px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+  /* Camera trong app */
+  #cam{position:fixed;inset:0;z-index:50;background:#000;color:#fff;display:flex;flex-direction:column}
+  #cam .view{position:relative;flex:1;overflow:hidden;display:grid;place-items:center}
+  #cam video{width:100%;height:100%;object-fit:cover}
+  #cam .frame{position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.55);pointer-events:none}
+  #cam .grid{position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(90deg,transparent calc(33.33% - .5px),rgba(255,255,255,.45) 33.33%,transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.45) 66.66%,transparent calc(66.66% + .5px)),
+               linear-gradient(180deg,transparent calc(33.33% - .5px),rgba(255,255,255,.45) 33.33%,transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.45) 66.66%,transparent calc(66.66% + .5px))}
+  #cam .top,#cam .bottom{display:flex;align-items:center;gap:8px;padding:10px 12px}
+  #cam .top{padding-top:calc(10px + env(safe-area-inset-top))}
+  #cam .bottom{flex-direction:column;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+  #cam .top button{background:rgba(255,255,255,.14);color:#fff;border:0;padding:9px 11px;font-size:14px}
+  #cam .top button.on{background:#ffd43b;color:#111}
+  #cam .top .sp{flex:1}
+  #cam .ctl{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;width:100%;max-width:520px;font-size:13px}
+  #cam .ctl input{width:100%;accent-color:#ffd43b}
+  #cam .ratios{display:flex;gap:6px}
+  #cam .ratios button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35);padding:6px 12px;font-size:13px}
+  #cam .ratios button.on{background:#fff;color:#111}
+  #cam .shutter{width:74px;height:74px;border-radius:50%;border:5px solid #fff;background:var(--acc);padding:0;margin-top:6px}
+  #cam .shutter:active{transform:scale(.94)}
+  #cam .focus{position:absolute;width:64px;height:64px;border:2px solid #ffd43b;border-radius:8px;transform:translate(-50%,-50%);pointer-events:none;opacity:0;transition:opacity .4s}
+  #cam .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .15s}
   .seg button.on{background:var(--acc2);border-color:var(--acc);color:var(--acc)}
   .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:center}
   .bar button{flex:1;max-width:180px}
@@ -78,6 +105,18 @@
     <div class="stage" id="stage"><div style="padding:30px">Chụp ảnh xong, thông tin bạn điền<br>sẽ hiện ngay trên ảnh ở đây</div></div>
   </section>
 
+  <!-- Chỉnh ảnh sau khi chụp -->
+  <section class="card hide" id="adjCard">
+    <div style="display:flex;align-items:center;margin-bottom:10px"><b style="font-size:15px">🎚 Chỉnh ảnh</b>
+      <button id="adjReset" style="margin-left:auto;font-size:13px;padding:6px 10px">Đặt lại</button></div>
+    <div class="adj">
+      <span>☀ Sáng</span><input type="range" id="aB" min="50" max="160" value="100"><output id="oB">0</output>
+      <span>◐ Tương phản</span><input type="range" id="aC" min="50" max="160" value="100"><output id="oC">0</output>
+      <span>🎨 Màu</span><input type="range" id="aS" min="0" max="200" value="100"><output id="oS">0</output>
+      <span>🌡 Ấm / lạnh</span><input type="range" id="aW" min="-40" max="40" value="0"><output id="oW">0</output>
+    </div>
+  </section>
+
   <section class="card">
     <label>Size có sẵn (chạm để chọn nhiều)</label>
     <div class="chips" id="sizes"></div>
@@ -101,6 +140,7 @@
     <label>Kiểu khung</label>
     <div class="seg" id="theme">
       <button data-v="dark" class="on">Đen</button><button data-v="light">Trắng</button><button data-v="pink">Hồng</button>
+      <button data-v="grey">Ghi mờ</button><button data-v="none">Không khung</button>
     </div>
     <p class="note">Gõ "250" sẽ tự thành 250.000đ.</p>
   </section>
@@ -111,6 +151,34 @@
   <button id="share" class="pri" disabled>↗ Gửi Zalo / chia sẻ</button>
 </div>
 <div class="toast" id="toast"></div>
+
+<!-- Camera trong app -->
+<div id="cam" class="hide">
+  <div class="top">
+    <button id="camClose">✕</button>
+    <button id="camNative">📱 Camera máy</button>
+    <span class="sp"></span>
+    <button id="camGrid">▦ Lưới</button>
+    <button id="camTorch" class="hide">⚡ Đèn</button>
+    <button id="camFlip">🔄</button>
+  </div>
+  <div class="view" id="camView">
+    <video id="camVideo" playsinline muted autoplay></video>
+    <div class="frame" id="camFrame"><div class="grid hide" id="camGridLines"></div></div>
+    <div class="focus" id="camFocus"></div>
+    <div class="flash" id="camFlash"></div>
+  </div>
+  <div class="bottom">
+    <div class="ctl">
+      <span id="lZoom" class="hide">🔍 Zoom</span><input type="range" id="cZoom" class="hide" step="0.1"><span id="vZoom" class="hide"></span>
+      <span id="lExp" class="hide">☀ Sáng</span><input type="range" id="cExp" class="hide"><span id="vExp" class="hide"></span>
+    </div>
+    <div class="ratios" id="ratios">
+      <button data-r="0.75" class="on">3:4</button><button data-r="1">1:1</button><button data-r="0.5625">9:16</button><button data-r="0">Đầy</button>
+    </div>
+    <button class="shutter" id="camShot" aria-label="Chụp"></button>
+  </div>
+</div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -155,39 +223,85 @@ function fmtPrice(v){
 }
 
 // ---- Ảnh ----
+// img: ảnh gốc (Image hoặc canvas); base: ảnh đã chỉnh sáng/màu, chỉ tính lại khi đổi ảnh hoặc kéo thanh chỉnh
+let base = null;
+function setImage(src){
+  img = src; ['aB','aC','aS'].forEach(id=>$(id).value=100); $('aW').value=0; showAdj();
+  rebuildBase(); draw(); ['save','share','next'].forEach(id=>$(id).disabled=false);
+  $('adjCard').classList.remove('hide');
+  $('stage').scrollIntoView({behavior:'smooth',block:'start'});
+}
 function loadFile(f){
   if(!f) return;
-  const url = URL.createObjectURL(f);
   const i = new Image();
-  i.onload = () => { img = i; draw(); ['save','share','next'].forEach(id=>$(id).disabled=false);
-    $('stage').scrollIntoView({behavior:'smooth',block:'start'}); };
-  i.src = url;
+  i.onload = () => setImage(i);
+  i.onerror = () => toast('Không đọc được ảnh này');
+  i.src = URL.createObjectURL(f);
 }
-$('shot').onclick=()=>$('camFile').click();
-$('next').onclick=()=>$('camFile').click();
+$('shot').onclick=()=>openCam();
+$('next').onclick=()=>openCam();
 $('pick').onclick=()=>$('libFile').click();
 $('camFile').onchange=(e)=>{ loadFile(e.target.files[0]); e.target.value=''; };
 $('libFile').onchange=(e)=>{ loadFile(e.target.files[0]); e.target.value=''; };
+
+// ---- Chỉnh ảnh: sáng, tương phản, màu, ấm/lạnh ----
+function showAdj(){
+  $('oB').textContent = $('aB').value-100; $('oC').textContent = $('aC').value-100;
+  $('oS').textContent = $('aS').value-100; $('oW').textContent = $('aW').value;
+}
+let adjTimer = 0;
+['aB','aC','aS','aW'].forEach(id=>$(id).oninput=()=>{ showAdj(); cancelAnimationFrame(adjTimer); adjTimer=requestAnimationFrame(()=>{ rebuildBase(); draw(); }); });
+$('adjReset').onclick=()=>{ ['aB','aC','aS'].forEach(id=>$(id).value=100); $('aW').value=0; showAdj(); rebuildBase(); draw(); };
+
+function rebuildBase(){
+  if(!img) return;
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  // Ảnh lớn thì thu về 2000px, ảnh nhỏ thì phóng lên rộng 1080px cho chữ nét
+  const k = iw < 1080 ? 1080/iw : Math.min(1, 2000/Math.max(iw,ih));
+  const W = Math.round(iw*k), H = Math.round(ih*k);
+  base = document.createElement('canvas'); base.width=W; base.height=H;
+  const g = base.getContext('2d');
+  const b=+$('aB').value, c=+$('aC').value, s=+$('aS').value, w=+$('aW').value;
+  const plain = b===100 && c===100 && s===100;
+  if(!plain && 'filter' in g){ g.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%)`; }
+  g.drawImage(img,0,0,W,H); g.filter='none';
+  const needPixels = w!==0 || (!plain && !('filter' in g));
+  if(needPixels){
+    const d = g.getImageData(0,0,W,H), p = d.data;
+    const fb=b/100, fc=c/100, fs=s/100, manual=!plain && !('filter' in g);
+    for(let i=0;i<p.length;i+=4){
+      let r=p[i], gg=p[i+1], bb=p[i+2];
+      if(manual){
+        r*=fb; gg*=fb; bb*=fb;
+        r=(r-128)*fc+128; gg=(gg-128)*fc+128; bb=(bb-128)*fc+128;
+        const l=0.299*r+0.587*gg+0.114*bb; r=l+(r-l)*fs; gg=l+(gg-l)*fs; bb=l+(bb-l)*fs;
+      }
+      r+=w*0.6; bb-=w*0.6;
+      p[i]=r; p[i+1]=gg; p[i+2]=bb;
+    }
+    g.putImageData(d,0,0);
+  }
+}
 
 const THEMES = {
   dark:{ bg:'rgba(17,17,17,.82)', ink:'#fff', mute:'rgba(255,255,255,.72)', price:'#ffd43b', pill:'rgba(255,255,255,.16)' },
   light:{ bg:'rgba(255,255,255,.92)', ink:'#141414', mute:'#555', price:'#d6336c', pill:'#f1ece6' },
   pink:{ bg:'rgba(214,51,108,.9)', ink:'#fff', mute:'rgba(255,255,255,.85)', price:'#fff', pill:'rgba(255,255,255,.22)' },
+  grey:{ bg:'rgba(70,70,70,.42)', ink:'#fff', mute:'rgba(255,255,255,.88)', price:'#fff', pill:'rgba(255,255,255,.24)', blur:true },
+  none:{ bg:null, ink:'#fff', mute:'rgba(255,255,255,.92)', price:'#ffd43b', pill:'rgba(0,0,0,.32)', shadow:true },
 };
 
 function rr(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
 
 function draw(){
-  if(!img) return;
-  // Ảnh lớn thì thu về 2000px, ảnh nhỏ thì phóng lên rộng 1080px cho chữ nét
-  const MAX = 2000, k = img.width < 1080 ? 1080/img.width : Math.min(1, MAX/Math.max(img.width,img.height));
-  const W = Math.round(img.width*k), H = Math.round(img.height*k);
+  if(!img || !base) return;
+  const W = base.width, H = base.height;
   let c = $('stage').querySelector('canvas');
   if(!c){ $('stage').innerHTML=''; c=document.createElement('canvas'); $('stage').appendChild(c); }
   c.width=W; c.height=H;
-  const g = c.getContext('2d'); g.drawImage(img,0,0,W,H);
+  const g = c.getContext('2d'); g.drawImage(base,0,0);
 
-  const t = THEMES[cfg.theme], u = W/100; // 1 đơn vị = 1% chiều rộng
+  const t = THEMES[cfg.theme] || THEMES.dark, u = W/100; // 1 đơn vị = 1% chiều rộng
   const sizes = [...picked].sort((a,b)=>parseFloat(a)-parseFloat(b));
   const sizeExtra = $('sizeExtra').value.trim();
   const price = fmtPrice($('price').value), code=$('code').value.trim(), dims=$('dims').value.trim(), extra=$('extra').value.trim();
@@ -204,7 +318,19 @@ function draw(){
   const LH = { price:9.5*u, size:8*u, dims:5.6*u, extra:5.6*u, shop:5.4*u };
   const boxH = pad*1.4 + lines.reduce((s,l)=>s+LH[l],0);
   const m = 3*u, bx = m, bw = W-2*m, by = cfg.pos==='top' ? m : H-boxH-m;
-  g.fillStyle = t.bg; rr(g,bx,by,bw,boxH,3*u); g.fill();
+  if(t.blur && 'filter' in g){ // kính mờ: làm nhoè phần ảnh sau khung
+    g.save(); rr(g,bx,by,bw,boxH,3*u); g.clip(); g.filter=`blur(${Math.round(2.2*u)}px)`; g.drawImage(base,0,0); g.restore(); g.filter='none';
+  }
+  if(t.bg){ g.fillStyle = t.bg; rr(g,bx,by,bw,boxH,3*u); g.fill(); }
+  // Không khung: viền chữ tối mảnh + bóng nhẹ để đọc được trên cả nền sáng
+  const fill = CanvasRenderingContext2D.prototype.fillText;
+  g.fillText = t.shadow
+    ? function(s,x,y,mw){ g.save(); g.shadowColor='transparent'; g.lineJoin='round'; g.lineWidth=0.7*u; g.strokeStyle='rgba(0,0,0,.7)';
+        mw===undefined ? g.strokeText(s,x,y) : g.strokeText(s,x,y,mw); g.restore(); mw===undefined ? fill.call(g,s,x,y) : fill.call(g,s,x,y,mw); }
+    : fill;
+  const shadowOn = () => { if(t.shadow){ g.shadowColor='rgba(0,0,0,.5)'; g.shadowBlur=1*u; g.shadowOffsetY=0; } };
+  const shadowOff = () => { g.shadowColor='transparent'; g.shadowBlur=0; g.shadowOffsetY=0; };
+  shadowOn();
 
   let y = by + pad*0.7; g.textBaseline='top';
   for(const l of lines){
@@ -220,7 +346,7 @@ function draw(){
       for(const s of items){
         const w = g.measureText(s).width + 4*u;
         if(x + w > bx+bw-pad) break;
-        g.fillStyle=t.pill; rr(g,x,y,w,6.6*u,1.6*u); g.fill();
+        shadowOff(); g.fillStyle=t.pill; rr(g,x,y,w,6.6*u,1.6*u); g.fill(); shadowOn();
         g.fillStyle=t.ink; g.textAlign='center'; g.fillText(s, x+w/2, y+1*u); g.textAlign='left';
         x += w + 1.6*u;
       }
@@ -230,7 +356,97 @@ function draw(){
     if(l==='shop'){ g.fillStyle=t.mute; g.font=font(3.8,600); g.fillText([cfg.shop, cfg.phone && '☎ '+cfg.phone].filter(Boolean).join('  ·  '), bx+pad, y+0.6*u, bw-2*pad); }
     y += LH[l];
   }
+  shadowOff();
 }
+
+// ---- Camera trong app ----
+const cam = { stream:null, track:null, facing:'environment', ratio:0.75, grid:false, torch:false };
+try { Object.assign(cam, JSON.parse(localStorage.getItem('gangia_cam')||'{}'), {stream:null,track:null,torch:false}); } catch {}
+const saveCam = () => { try { localStorage.setItem('gangia_cam', JSON.stringify({facing:cam.facing, ratio:cam.ratio, grid:cam.grid})); } catch {} };
+
+async function openCam(){
+  if(!navigator.mediaDevices?.getUserMedia){ $('camFile').click(); return; } // máy không hỗ trợ → dùng camera của máy
+  $('cam').classList.remove('hide'); document.body.style.overflow='hidden';
+  syncCamUI();
+  try { await startStream(); }
+  catch(e){ closeCam(); toast('Không mở được camera trong app, chuyển sang camera của máy'); $('camFile').click(); }
+}
+async function startStream(){
+  stopStream();
+  cam.stream = await navigator.mediaDevices.getUserMedia({ audio:false,
+    video:{ facingMode:{ideal:cam.facing}, width:{ideal:3840}, height:{ideal:2160} } });
+  cam.track = cam.stream.getVideoTracks()[0];
+  $('camVideo').srcObject = cam.stream; await $('camVideo').play().catch(()=>{});
+  setupControls(); layoutFrame();
+}
+function stopStream(){ cam.stream?.getTracks().forEach(t=>t.stop()); cam.stream=null; cam.track=null; }
+function closeCam(){ stopStream(); $('cam').classList.add('hide'); document.body.style.overflow=''; }
+$('camClose').onclick = closeCam;
+$('camNative').onclick = () => { closeCam(); $('camFile').click(); }; // dùng app camera gốc của điện thoại (có HDR, chụp đêm...)
+$('camFlip').onclick = async () => { cam.facing = cam.facing==='environment' ? 'user' : 'environment'; saveCam(); try{ await startStream(); }catch{ toast('Không đổi được camera'); } };
+$('camGrid').onclick = () => { cam.grid=!cam.grid; saveCam(); syncCamUI(); };
+$('ratios').onclick = (e) => { const b=e.target.closest('button'); if(!b) return; cam.ratio=+b.dataset.r; saveCam(); syncCamUI(); layoutFrame(); };
+function syncCamUI(){
+  $('camGrid').classList.toggle('on', cam.grid); $('camGridLines').classList.toggle('hide', !cam.grid);
+  [...$('ratios').children].forEach(b=>b.classList.toggle('on', +b.dataset.r===cam.ratio));
+}
+
+// Nút zoom, độ sáng, đèn: chỉ hiện khi điện thoại cho phép chỉnh
+function setupControls(){
+  const caps = cam.track.getCapabilities ? cam.track.getCapabilities() : {};
+  const show = (ids, on) => ids.forEach(id=>$(id).classList.toggle('hide', !on));
+  if(caps.zoom){
+    const z=$('cZoom'); z.min=caps.zoom.min; z.max=Math.min(caps.zoom.max, 10); z.step=caps.zoom.step||0.1;
+    z.value = cam.track.getSettings().zoom || caps.zoom.min; $('vZoom').textContent = (+z.value).toFixed(1)+'×';
+    z.oninput = () => { $('vZoom').textContent=(+z.value).toFixed(1)+'×'; cam.track.applyConstraints({advanced:[{zoom:+z.value}]}).catch(()=>{}); };
+  }
+  show(['lZoom','cZoom','vZoom'], !!caps.zoom);
+  if(caps.exposureCompensation){
+    const x=$('cExp'), ec=caps.exposureCompensation; x.min=ec.min; x.max=ec.max; x.step=ec.step||0.1;
+    x.value = cam.track.getSettings().exposureCompensation || 0; $('vExp').textContent=(+x.value).toFixed(1);
+    x.oninput = () => { $('vExp').textContent=(+x.value).toFixed(1); cam.track.applyConstraints({advanced:[{exposureMode:'continuous', exposureCompensation:+x.value}]}).catch(()=>{}); };
+  }
+  show(['lExp','cExp','vExp'], !!caps.exposureCompensation);
+  $('camTorch').classList.toggle('hide', !caps.torch); $('camTorch').classList.remove('on'); cam.torch=false;
+  cam.canFocus = !!(caps.focusMode && caps.focusMode.includes('single-shot'));
+}
+$('camTorch').onclick = () => { cam.torch=!cam.torch; $('camTorch').classList.toggle('on', cam.torch);
+  cam.track?.applyConstraints({advanced:[{torch:cam.torch}]}).catch(()=>toast('Máy không bật được đèn')); };
+
+// Chạm để lấy nét (nếu máy hỗ trợ)
+$('camView').onclick = (e) => {
+  if(e.target.closest('button')) return;
+  const r = $('camView').getBoundingClientRect(), f=$('camFocus');
+  f.style.left=(e.clientX-r.left)+'px'; f.style.top=(e.clientY-r.top)+'px'; f.style.opacity=1; setTimeout(()=>f.style.opacity=0,700);
+  if(cam.track && cam.canFocus){
+    cam.track.applyConstraints({advanced:[{focusMode:'single-shot', pointsOfInterest:[{x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height}]}]}).catch(()=>{});
+  }
+};
+
+// Khung tỉ lệ khung hình trên màn camera
+function layoutFrame(){
+  const v=$('camView').getBoundingClientRect(), f=$('camFrame');
+  let w=v.width, h=v.height;
+  if(cam.ratio){ if(w/h > cam.ratio) w = h*cam.ratio; else h = w/cam.ratio; }
+  Object.assign(f.style,{ width:w+'px', height:h+'px', left:(v.width-w)/2+'px', top:(v.height-h)/2+'px',
+    boxShadow: cam.ratio ? '0 0 0 9999px rgba(0,0,0,.55)' : 'none' });
+}
+addEventListener('resize', () => { if(cam.stream) layoutFrame(); });
+
+$('camShot').onclick = async () => {
+  const v = $('camVideo'); if(!v.videoWidth) return;
+  $('camFlash').style.opacity=.8; setTimeout(()=>$('camFlash').style.opacity=0,120);
+  // Phần video đang thấy trên màn (video phủ kín khung, cắt giữa)
+  const view = $('camView').getBoundingClientRect(), fr = $('camFrame').getBoundingClientRect();
+  const vw=v.videoWidth, vh=v.videoHeight, sc=Math.max(view.width/vw, view.height/vh);
+  const ox=(vw*sc-view.width)/2, oy=(vh*sc-view.height)/2;
+  const sx=(fr.left-view.left+ox)/sc, sy=(fr.top-view.top+oy)/sc, sw=fr.width/sc, sh=fr.height/sc;
+  const c=document.createElement('canvas'); c.width=Math.round(sw); c.height=Math.round(sh);
+  const g=c.getContext('2d');
+  g.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  if(cam.torch){ cam.track?.applyConstraints({advanced:[{torch:false}]}).catch(()=>{}); }
+  closeCam(); setImage(c);
+};
 
 function fileName(){ const code=$('code').value.trim().replace(/[^\w-]+/g,'_'); return (code||'san-pham')+'-'+Date.now().toString().slice(-5)+'.jpg'; }
 function blob(){ return new Promise(ok=>$('stage').querySelector('canvas').toBlob(ok,'image/jpeg',0.92)); }

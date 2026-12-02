@@ -1,6 +1,6 @@
 // Lưu app vào máy để mở được khi không có mạng.
 // Mỗi lần nâng cấp app: tăng số phiên bản dưới đây.
-const VERSION = 'gan-gia-v1';
+const VERSION = 'gan-gia-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
