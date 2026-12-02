@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>Chụp Ảnh Gắn Giá</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Gắn Giá">
+<style>
+  :root{--bg:#f6f4f1;--ink:#141414;--mute:#6f6a64;--line:#e4dfd8;--acc:#d6336c;--acc2:#fbe7ef}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:16px}
+  header{position:sticky;top:0;z-index:5;background:#111;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px}
+  header b{font-size:17px}
+  header button{margin-left:auto;background:#ffffff1a;color:#fff;border:0;font-size:14px;padding:8px 12px}
+  main{max-width:560px;margin:0 auto;padding:12px 12px 110px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  button,.btn{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;padding:11px 14px;cursor:pointer;font-weight:600}
+  .big{width:100%;background:var(--acc);border-color:var(--acc);color:#fff;font-size:18px;padding:18px}
+  .stage{border-radius:14px;overflow:hidden;background:#eee;min-height:200px;display:grid;place-items:center;color:var(--mute);text-align:center}
+  .stage canvas{width:100%;display:block}
+  label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px;font-weight:600}
+  input[type=text],input[type=tel],select{width:100%;font:inherit;font-size:17px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{padding:9px 0;width:calc((100% - 30px)/6);font-size:15px;border-radius:10px}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg button{flex:1;font-size:14px;padding:9px 6px}
+  .seg button.on{background:var(--acc2);border-color:var(--acc);color:var(--acc)}
+  .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:center}
+  .bar button{flex:1;max-width:180px}
+  .bar .pri{background:var(--acc);border-color:var(--acc);color:#fff}
+  .hide{display:none!important}
+  .note{font-size:12.5px;color:var(--mute);margin:6px 0 0}
+  .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:.25s;pointer-events:none}
+  .toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header><b>📸 Chụp ảnh gắn giá</b><button id="setBtn">⚙ Tên shop</button></header>
+<main>
+  <!-- Hướng dẫn cài app (ẩn khi đã mở dạng app) -->
+  <section class="card hide" id="install">
+    <b>📲 Cài app vào điện thoại</b>
+    <p class="note" id="installTxt" style="font-size:14px"></p>
+    <button style="width:100%;margin-top:8px" class="hide" id="installBtn">Cài app ngay</button>
+  </section>
+  <!-- Cài đặt shop -->
+  <section class="card hide" id="settings">
+    <label>Tên shop (in trên ảnh)</label>
+    <input type="text" id="sShop" placeholder="VD: Si Hiệu Vip">
+    <label>Số điện thoại / Zalo (in trên ảnh)</label>
+    <input type="tel" id="sPhone" placeholder="VD: 09xx xxx xxx">
+    <label>Dãy size hay dùng (cách nhau bởi dấu phẩy)</label>
+    <input type="text" id="sSizes" placeholder="35,36,37,38,39,40">
+    <p class="note">Lưu trên máy này, lần sau không cần nhập lại.</p>
+    <button style="width:100%;margin-top:10px" id="sSave">Lưu cài đặt</button>
+  </section>
+
+  <section class="card">
+    <button class="big" id="shot">📷 Chụp ảnh sản phẩm</button>
+    <div class="grid2" style="margin-top:8px">
+      <button id="pick">🖼 Chọn từ thư viện</button>
+      <button id="next" disabled>➕ Ảnh tiếp (giữ thông tin)</button>
+    </div>
+    <input type="file" id="camFile" accept="image/*" capture="environment" class="hide">
+    <input type="file" id="libFile" accept="image/*" class="hide">
+  </section>
+
+  <section class="card" style="padding:8px">
+    <div class="stage" id="stage"><div style="padding:30px">Chụp ảnh xong, thông tin bạn điền<br>sẽ hiện ngay trên ảnh ở đây</div></div>
+  </section>
+
+  <section class="card">
+    <label>Size có sẵn (chạm để chọn nhiều)</label>
+    <div class="chips" id="sizes"></div>
+    <input type="text" id="sizeExtra" placeholder="Size khác / ghi thêm (VD: 41, Free size)" style="margin-top:8px">
+
+    <div class="grid2">
+      <div><label>Giá bán</label><input type="tel" id="price" placeholder="VD: 250 hoặc 250000" inputmode="numeric"></div>
+      <div><label>Mã sản phẩm</label><input type="text" id="code" placeholder="VD: CG-012"></div>
+    </div>
+
+    <label>Kích thước / thông số</label>
+    <input type="text" id="dims" placeholder="VD: Gót cao 7cm · Mũi nhọn · Da PU">
+
+    <label>Màu / ghi chú</label>
+    <input type="text" id="extra" placeholder="VD: Đen · Kem · Trắng">
+
+    <label>Vị trí khung chữ</label>
+    <div class="seg" id="pos">
+      <button data-v="bottom" class="on">Dưới ảnh</button><button data-v="top">Trên ảnh</button>
+    </div>
+    <label>Kiểu khung</label>
+    <div class="seg" id="theme">
+      <button data-v="dark" class="on">Đen</button><button data-v="light">Trắng</button><button data-v="pink">Hồng</button>
+    </div>
+    <p class="note">Gõ "250" sẽ tự thành 250.000đ.</p>
+  </section>
+</main>
+
+<div class="bar">
+  <button id="save" disabled>⬇ Lưu ảnh</button>
+  <button id="share" class="pri" disabled>↗ Gửi Zalo / chia sẻ</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const store = JSON.parse(localStorage.getItem('gangia') || '{}');
+const cfg = Object.assign({ shop:'', phone:'', sizes:'35,36,37,38,39,40', pos:'bottom', theme:'dark' }, store);
+let img = null, picked = new Set(cfg.picked || []);
+
+function persist(){
+  Object.assign(cfg, { picked:[...picked], price:$('price').value, code:$('code').value, dims:$('dims').value, extra:$('extra').value, sizeExtra:$('sizeExtra').value });
+  localStorage.setItem('gangia', JSON.stringify(cfg));
+}
+function toast(t){ const e=$('toast'); e.textContent=t; e.classList.add('on'); setTimeout(()=>e.classList.remove('on'),1600); }
+
+// ---- Cài đặt ----
+$('sShop').value=cfg.shop; $('sPhone').value=cfg.phone; $('sSizes').value=cfg.sizes;
+$('setBtn').onclick=()=>$('settings').classList.toggle('hide');
+$('sSave').onclick=()=>{ cfg.shop=$('sShop').value.trim(); cfg.phone=$('sPhone').value.trim(); cfg.sizes=$('sSizes').value.trim()||'35,36,37,38,39,40';
+  persist(); renderSizes(); draw(); $('settings').classList.add('hide'); toast('Đã lưu'); };
+if(!cfg.shop) $('settings').classList.remove('hide');
+
+// ---- Size ----
+function renderSizes(){
+  const list = cfg.sizes.split(',').map(s=>s.trim()).filter(Boolean);
+  $('sizes').innerHTML = list.map(s=>`<button class="chip${picked.has(s)?' on':''}" data-s="${s}">${s}</button>`).join('');
+}
+$('sizes').onclick=(e)=>{ const b=e.target.closest('.chip'); if(!b) return; const s=b.dataset.s;
+  picked.has(s)?picked.delete(s):picked.add(s); b.classList.toggle('on'); draw(); persist(); };
+
+// ---- Ô nhập ----
+['price','code','dims','extra','sizeExtra'].forEach(id=>{ $(id).value = cfg[id]||''; $(id).oninput=()=>{ draw(); persist(); }; });
+function seg(id,key){ const el=$(id); [...el.children].forEach(b=>b.classList.toggle('on',b.dataset.v===cfg[key]));
+  el.onclick=(e)=>{ const b=e.target.closest('button'); if(!b) return; cfg[key]=b.dataset.v; [...el.children].forEach(x=>x.classList.toggle('on',x===b)); draw(); persist(); }; }
+seg('pos','pos'); seg('theme','theme');
+
+function fmtPrice(v){
+  let n = String(v).toLowerCase().replace(/[^\dk.,]/g,'');
+  if(!n) return '';
+  let k = /k$/.test(n); n = n.replace(/[k.,]/g,'');
+  let num = Number(n); if(!num) return '';
+  if(k || num < 10000) num *= 1000;
+  return num.toLocaleString('vi-VN') + 'đ';
+}
+
+// ---- Ảnh ----
+function loadFile(f){
+  if(!f) return;
+  const url = URL.createObjectURL(f);
+  const i = new Image();
+  i.onload = () => { img = i; draw(); ['save','share','next'].forEach(id=>$(id).disabled=false);
+    $('stage').scrollIntoView({behavior:'smooth',block:'start'}); };
+  i.src = url;
+}
+$('shot').onclick=()=>$('camFile').click();
+$('next').onclick=()=>$('camFile').click();
+$('pick').onclick=()=>$('libFile').click();
+$('camFile').onchange=(e)=>{ loadFile(e.target.files[0]); e.target.value=''; };
+$('libFile').onchange=(e)=>{ loadFile(e.target.files[0]); e.target.value=''; };
+
+const THEMES = {
+  dark:{ bg:'rgba(17,17,17,.82)', ink:'#fff', mute:'rgba(255,255,255,.72)', price:'#ffd43b', pill:'rgba(255,255,255,.16)' },
+  light:{ bg:'rgba(255,255,255,.92)', ink:'#141414', mute:'#555', price:'#d6336c', pill:'#f1ece6' },
+  pink:{ bg:'rgba(214,51,108,.9)', ink:'#fff', mute:'rgba(255,255,255,.85)', price:'#fff', pill:'rgba(255,255,255,.22)' },
+};
+
+function rr(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+
+function draw(){
+  if(!img) return;
+  // Ảnh lớn thì thu về 2000px, ảnh nhỏ thì phóng lên rộng 1080px cho chữ nét
+  const MAX = 2000, k = img.width < 1080 ? 1080/img.width : Math.min(1, MAX/Math.max(img.width,img.height));
+  const W = Math.round(img.width*k), H = Math.round(img.height*k);
+  let c = $('stage').querySelector('canvas');
+  if(!c){ $('stage').innerHTML=''; c=document.createElement('canvas'); $('stage').appendChild(c); }
+  c.width=W; c.height=H;
+  const g = c.getContext('2d'); g.drawImage(img,0,0,W,H);
+
+  const t = THEMES[cfg.theme], u = W/100; // 1 đơn vị = 1% chiều rộng
+  const sizes = [...picked].sort((a,b)=>parseFloat(a)-parseFloat(b));
+  const sizeExtra = $('sizeExtra').value.trim();
+  const price = fmtPrice($('price').value), code=$('code').value.trim(), dims=$('dims').value.trim(), extra=$('extra').value.trim();
+  if(!(sizes.length||sizeExtra||price||code||dims||extra||cfg.shop||cfg.phone)) return;
+
+  const pad = 4*u, font = (s,w=600)=>`${w} ${Math.round(s*u)}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
+  // Tính chiều cao khung
+  const lines = [];
+  if(price || code) lines.push('price');
+  if(sizes.length || sizeExtra) lines.push('size');
+  if(dims) lines.push('dims');
+  if(extra) lines.push('extra');
+  if(cfg.shop || cfg.phone) lines.push('shop');
+  const LH = { price:9.5*u, size:8*u, dims:5.6*u, extra:5.6*u, shop:5.4*u };
+  const boxH = pad*1.4 + lines.reduce((s,l)=>s+LH[l],0);
+  const m = 3*u, bx = m, bw = W-2*m, by = cfg.pos==='top' ? m : H-boxH-m;
+  g.fillStyle = t.bg; rr(g,bx,by,bw,boxH,3*u); g.fill();
+
+  let y = by + pad*0.7; g.textBaseline='top';
+  for(const l of lines){
+    if(l==='price'){
+      if(price){ g.fillStyle=t.price; g.font=font(8,800); g.fillText(price, bx+pad, y); }
+      if(code){ g.fillStyle=t.mute; g.font=font(4.2,600); g.textAlign='right'; g.fillText('Mã: '+code, bx+bw-pad, y+2.6*u); g.textAlign='left'; }
+    }
+    if(l==='size'){
+      g.font=font(4.2,700); g.fillStyle=t.mute; g.fillText('SIZE', bx+pad, y+1.6*u);
+      let x = bx+pad+11*u;
+      const items = [...sizes, ...(sizeExtra?[sizeExtra]:[])];
+      g.font=font(4.6,700);
+      for(const s of items){
+        const w = g.measureText(s).width + 4*u;
+        if(x + w > bx+bw-pad) break;
+        g.fillStyle=t.pill; rr(g,x,y,w,6.6*u,1.6*u); g.fill();
+        g.fillStyle=t.ink; g.textAlign='center'; g.fillText(s, x+w/2, y+1*u); g.textAlign='left';
+        x += w + 1.6*u;
+      }
+    }
+    if(l==='dims'){ g.fillStyle=t.ink; g.font=font(4.4,500); g.fillText('📏 '+dims, bx+pad, y, bw-2*pad); }
+    if(l==='extra'){ g.fillStyle=t.ink; g.font=font(4.4,500); g.fillText('🎨 '+extra, bx+pad, y, bw-2*pad); }
+    if(l==='shop'){ g.fillStyle=t.mute; g.font=font(3.8,600); g.fillText([cfg.shop, cfg.phone && '☎ '+cfg.phone].filter(Boolean).join('  ·  '), bx+pad, y+0.6*u, bw-2*pad); }
+    y += LH[l];
+  }
+}
+
+function fileName(){ const code=$('code').value.trim().replace(/[^\w-]+/g,'_'); return (code||'san-pham')+'-'+Date.now().toString().slice(-5)+'.jpg'; }
+function blob(){ return new Promise(ok=>$('stage').querySelector('canvas').toBlob(ok,'image/jpeg',0.92)); }
+$('save').onclick = async () => {
+  const b = await blob(); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=fileName(); a.click(); toast('Đã lưu ảnh');
+};
+$('share').onclick = async () => {
+  const b = await blob(); const f = new File([b], fileName(), {type:'image/jpeg'});
+  if(navigator.canShare && navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f]}); }catch{} }
+  else { $('save').click(); }
+};
+renderSizes();
+
+// ---- Cài app (PWA) ----
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+if (!standalone) {
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  $('install').classList.remove('hide');
+  $('installTxt').innerHTML = ios
+    ? 'Mở bằng <b>Safari</b> → bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên) → <b>Thêm vào MH chính</b>.'
+    : 'Bấm <b>Cài app ngay</b>, hoặc menu <b>⋮</b> của Chrome → <b>Thêm vào màn hình chính / Cài đặt ứng dụng</b>.';
+  let deferred = null;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; $('installBtn').classList.remove('hide'); });
+  $('installBtn').onclick = async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $('installBtn').classList.add('hide'); };
+  addEventListener('appinstalled', () => { $('install').classList.add('hide'); toast('Đã cài app'); });
+}
+</script>
+</body>
+</html>
