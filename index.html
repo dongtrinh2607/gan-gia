@@ -69,8 +69,6 @@
   .seg button.on{background:var(--acc2);border-color:var(--acc);color:var(--acc)}
   .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:center}
   .bar button{flex:1;max-width:180px;padding:12px 8px}
-  .bar .zalo{background:#0068ff;border-color:#0068ff;color:#fff}
-  .bar .msg{background:linear-gradient(135deg,#0099ff,#a033ff 60%,#ff5280);border:0;color:#fff}
   .bar .pri{background:var(--acc);border-color:var(--acc);color:#fff}
   .hide{display:none!important}
   .note{font-size:12.5px;color:var(--mute);margin:6px 0 0}
@@ -157,8 +155,7 @@
 
 <div class="bar">
   <button id="save" disabled>⬇ Lưu ảnh</button>
-  <button id="share" class="zalo" disabled>Zalo</button>
-  <button id="shareMsg" class="msg" disabled>Messenger</button>
+  <button id="share" class="pri" disabled>↗ Chia sẻ</button>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -280,7 +277,7 @@ function pickFilter(k, {apply=true}={}){
 
 function setImage(src){
   img = src; pickFilter(cfg.filter);
-  rebuildBase(); draw(); ['save','share','shareMsg','next'].forEach(id=>$(id).disabled=false);
+  rebuildBase(); draw(); ['save','share','next'].forEach(id=>$(id).disabled=false);
   $('adjCard').classList.remove('hide');
   $('stage').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -508,18 +505,15 @@ function blob(){ return new Promise(ok=>$('stage').querySelector('canvas').toBlo
 $('save').onclick = async () => {
   const b = await blob(); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=fileName(); a.click(); toast('Đã lưu ảnh');
 };
-// Trình duyệt không cho mở thẳng 1 app kèm ảnh, nên mở bảng chia sẻ của điện thoại và nhắc chọn đúng app
-async function shareTo(app){
+// Mở bảng chia sẻ của điện thoại (Zalo, Messenger, Facebook...); máy không hỗ trợ thì lưu ảnh
+$('share').onclick = async () => {
   const b = await blob(); const f = new File([b], fileName(), {type:'image/jpeg'});
   if(navigator.canShare && navigator.canShare({files:[f]})){
-    toast(`Chọn ${app} trong bảng chia sẻ`);
     try{ await navigator.share({files:[f]}); }catch{}
   } else {
-    $('save').click(); setTimeout(()=>toast(`Đã lưu ảnh — mở ${app} và gửi ảnh vừa lưu`), 400);
+    $('save').click(); setTimeout(()=>toast('Đã lưu ảnh — mở Zalo/Messenger và gửi ảnh vừa lưu'), 400);
   }
-}
-$('share').onclick = () => shareTo('Zalo');
-$('shareMsg').onclick = () => shareTo('Messenger');
+};
 renderSizes(); renderFilters();
 
 // ---- Cài app (PWA) ----
