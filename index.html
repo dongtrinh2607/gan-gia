@@ -198,7 +198,7 @@ function persist(){
   Object.assign(cfg, { picked:[...picked], price:$('price').value, code:$('code').value, dims:$('dims').value, extra:$('extra').value, sizeExtra:$('sizeExtra').value });
   localStorage.setItem('gangia', JSON.stringify(cfg));
 }
-function toast(t){ const e=$('toast'); e.textContent=t; e.classList.add('on'); setTimeout(()=>e.classList.remove('on'),1600); }
+let toastT; function toast(t, ms=1600){ const e=$('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>e.classList.remove('on'),ms); }
 
 // ---- Cài đặt ----
 $('sShop').value=cfg.shop; $('sPhone').value=cfg.phone; $('sSizes').value=cfg.sizes;
@@ -502,8 +502,21 @@ $('camShot').onclick = async () => {
 
 function fileName(){ const code=$('code').value.trim().replace(/[^\w-]+/g,'_'); return (code||'san-pham')+'-'+Date.now().toString().slice(-5)+'.jpg'; }
 function blob(){ return new Promise(ok=>$('stage').querySelector('canvas').toBlob(ok,'image/jpeg',0.92)); }
+const IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+function download(b){ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=fileName(); a.click(); }
+// Lưu vào bộ sưu tập: iPhone không cho web ghi thẳng vào Ảnh, phải qua bảng chia sẻ → "Lưu hình ảnh".
+// Android: ảnh tải về nằm trong thư mục Download, Bộ sưu tập / Google Photos tự hiện.
 $('save').onclick = async () => {
-  const b = await blob(); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=fileName(); a.click(); toast('Đã lưu ảnh');
+  const b = await blob();
+  if(IOS){
+    const f = new File([b], fileName(), {type:'image/jpeg'});
+    if(navigator.canShare && navigator.canShare({files:[f]})){
+      toast('Chọn “Lưu hình ảnh” để lưu vào Ảnh', 3500);
+      try{ await navigator.share({files:[f]}); }catch{}
+      return;
+    }
+  }
+  download(b); toast('Đã lưu vào Bộ sưu tập (album Download)');
 };
 // Mở bảng chia sẻ của điện thoại (Zalo, Messenger, Facebook...); máy không hỗ trợ thì lưu ảnh
 $('share').onclick = async () => {
@@ -511,7 +524,7 @@ $('share').onclick = async () => {
   if(navigator.canShare && navigator.canShare({files:[f]})){
     try{ await navigator.share({files:[f]}); }catch{}
   } else {
-    $('save').click(); setTimeout(()=>toast('Đã lưu ảnh — mở Zalo/Messenger và gửi ảnh vừa lưu'), 400);
+    download(b); toast('Đã lưu ảnh — mở Zalo/Messenger và gửi ảnh vừa lưu');
   }
 };
 renderSizes(); renderFilters();
