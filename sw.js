@@ -1,6 +1,6 @@
 // Lưu app vào máy để mở được khi không có mạng.
 // Mỗi lần nâng cấp app: tăng số phiên bản dưới đây.
-const VERSION = 'gan-gia-v6';
+const VERSION = 'gan-gia-v7';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -12,6 +12,8 @@ self.addEventListener('activate', (e) => {
 // Có mạng: lấy bản mới nhất (để nâng cấp tự đến); mất mạng: dùng bản đã lưu
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  // File ngoài (bộ tách nền ~40MB) để trình duyệt tự lưu, không nhét vào kho của app
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     fetch(e.request).then((r) => {
       const copy = r.clone();

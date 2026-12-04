@@ -116,6 +116,10 @@
     <div style="display:flex;align-items:center;margin-bottom:10px"><b style="font-size:15px">🎚 Chỉnh ảnh</b>
       <button id="adjReset" style="margin-left:auto;font-size:13px;padding:6px 10px">Đặt lại</button></div>
     <div class="filters" id="adjFilters" style="margin-bottom:12px"></div>
+    <div style="font-weight:600;font-size:13px;margin:2px 0 6px">🖼 Đổi nền (tự tách giày khỏi nền)</div>
+    <div class="filters" id="bgList" style="margin-bottom:6px"></div>
+    <div id="bgBusy" class="hide" style="font-size:12.5px;color:#a33a5d;margin-bottom:10px"></div>
+    <div style="height:6px"></div>
     <div class="adj">
       <span>☀ Sáng</span><input type="range" id="aB" min="50" max="160" value="100"><output id="oB">0</output>
       <span>◐ Tương phản</span><input type="range" id="aC" min="50" max="160" value="100"><output id="oC">0</output>
@@ -276,10 +280,78 @@ function pickFilter(k, {apply=true}={}){
 ['camFilters','adjFilters'].forEach(id=>$(id).onclick=(e)=>{ const b=e.target.closest('button'); if(b) pickFilter(b.dataset.k); });
 
 function setImage(src){
-  img = src; pickFilter(cfg.filter);
+  img = src; cut = null; composed = null; pickFilter(cfg.filter);
   rebuildBase(); draw(); ['save','share','next'].forEach(id=>$(id).disabled=false);
   $('adjCard').classList.remove('hide');
   $('stage').scrollIntoView({behavior:'smooth',block:'start'});
+  if(cfg.bg && cfg.bg!=='goc') pickBg(cfg.bg);
+}
+
+// ---- Đổi nền: tách sản phẩm khỏi nền ngay trên máy (miễn phí, cần mạng lần đầu để tải bộ tách nền) ----
+const BGS = [
+  {k:'goc', n:'Nền gốc'}, {k:'trang', n:'Trắng', c:'#ffffff'}, {k:'studio', n:'Studio'},
+  {k:'kem', n:'Kem', c:'#f4ede3'}, {k:'hong', n:'Hồng nhạt', c:'#fbe3ea'}, {k:'xam', n:'Xám nhạt', c:'#e8e8ec'},
+  {k:'den', n:'Đen sang', c:'#161616'}, {k:'mo', n:'Làm mờ nền'}
+];
+let cut = null, composed = null, remover = null, bgJob = 0;
+function renderBg(){
+  const k = cfg.bg || 'goc';
+  $('bgList').innerHTML = BGS.map(b=>`<button data-k="${b.k}" class="${b.k===k?'on':''}">${b.n}</button>`).join('');
+}
+$('bgList').onclick = (e) => { const b=e.target.closest('button'); if(b) pickBg(b.dataset.k); };
+function bgBusy(t){ $('bgBusy').textContent = t||''; $('bgBusy').classList.toggle('hide', !t); }
+async function getCut(){
+  if(cut && cut.for===img) return cut;
+  const forImg = img, iw = img.naturalWidth||img.width, ih = img.naturalHeight||img.height;
+  const k = Math.min(1, 2000/Math.max(iw,ih)), c = document.createElement('canvas');
+  c.width = Math.round(iw*k); c.height = Math.round(ih*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const input = await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.95));
+  remover = remover || import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
+  let m; try { m = await remover; } catch(e){ remover = null; throw e; }
+  const out = await m.removeBackground(input, {
+    model:'isnet_quint8', output:{format:'image/png'},
+    progress:(key,cur,total)=>{ if(key.startsWith('fetch') && total) bgBusy(`⏳ Đang tải bộ tách nền (chỉ lần đầu)… ${Math.round(cur/total*100)}%`); }
+  });
+  const bm = await createImageBitmap(out);
+  if(forImg !== img) return null;
+  bm.for = forImg; cut = bm; return cut;
+}
+function composeSrc(){
+  const k = cfg.bg || 'goc';
+  if(k==='goc' || !cut || cut.for!==img) return img;
+  if(composed && composed.key===k && composed.cut===cut) return composed.c;
+  const W = cut.width, H = cut.height, c = document.createElement('canvas'); c.width=W; c.height=H;
+  const g = c.getContext('2d'), b = BGS.find(x=>x.k===k);
+  if(k==='mo'){
+    // làm mờ bằng cách thu nhỏ rồi phóng to (chạy được cả máy không hỗ trợ ctx.filter)
+    const t = document.createElement('canvas'); t.width=Math.max(8,Math.round(W/28)); t.height=Math.max(8,Math.round(H/28));
+    t.getContext('2d').drawImage(img,0,0,t.width,t.height);
+    g.imageSmoothingQuality='high'; g.drawImage(t,0,0,W,H);
+    g.fillStyle='rgba(255,255,255,.12)'; g.fillRect(0,0,W,H);
+  } else if(k==='studio'){
+    const gr = g.createRadialGradient(W/2,H*.42,0,W/2,H*.42,Math.max(W,H)*.75);
+    gr.addColorStop(0,'#ffffff'); gr.addColorStop(1,'#d3d3da'); g.fillStyle=gr; g.fillRect(0,0,W,H);
+  } else { g.fillStyle=b.c; g.fillRect(0,0,W,H); }
+  // bóng đổ nhẹ cho sản phẩm đứng trên nền
+  g.shadowColor = k==='den' ? 'rgba(0,0,0,.7)' : k==='mo' ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.22)';
+  g.shadowBlur = W*0.03; g.shadowOffsetY = H*0.012;
+  g.drawImage(cut,0,0); g.shadowColor='transparent';
+  composed = {key:k, cut, c}; return c;
+}
+async function pickBg(k){
+  cfg.bg = k; persist(); renderBg();
+  if(!img) return;
+  if(k==='goc' || (cut && cut.for===img)){ bgBusy(''); rebuildBase(); draw(); return; }
+  const job = ++bgJob;
+  bgBusy('⏳ Đang tách nền… (khoảng 5–20 giây)');
+  try{
+    const r = await getCut();
+    if(job!==bgJob || !r) return;
+    bgBusy(''); rebuildBase(); draw();
+  }catch(e){
+    console.error(e);
+    if(job===bgJob){ bgBusy(''); cfg.bg='goc'; persist(); renderBg(); toast('Không tách được nền — kiểm tra mạng rồi thử lại', 3000); }
+  }
 }
 function loadFile(f){
   if(!f) return;
@@ -305,7 +377,8 @@ $('adjReset').onclick=()=>pickFilter('goc');
 
 function rebuildBase(){
   if(!img) return;
-  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const src = composeSrc();
+  const iw = src.naturalWidth || src.width, ih = src.naturalHeight || src.height;
   // Ảnh lớn thì thu về 2000px, ảnh nhỏ thì phóng lên rộng 1080px cho chữ nét
   const k = iw < 1080 ? 1080/iw : Math.min(1, 2000/Math.max(iw,ih));
   const W = Math.round(iw*k), H = Math.round(ih*k);
@@ -314,7 +387,7 @@ function rebuildBase(){
   const b=+$('aB').value, c=+$('aC').value, s=+$('aS').value, w=+$('aW').value;
   const plain = b===100 && c===100 && s===100 && !sepia;
   if(!plain && 'filter' in g){ g.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%)` + (sepia?` sepia(${sepia}%)`:''); }
-  g.drawImage(img,0,0,W,H); g.filter='none';
+  g.drawImage(src,0,0,W,H); g.filter='none';
   const needPixels = w!==0 || (!plain && !('filter' in g));
   if(needPixels){
     const d = g.getImageData(0,0,W,H), p = d.data;
@@ -527,7 +600,7 @@ $('share').onclick = async () => {
     download(b); toast('Đã lưu ảnh — mở Zalo/Messenger và gửi ảnh vừa lưu');
   }
 };
-renderSizes(); renderFilters();
+renderSizes(); renderFilters(); renderBg();
 
 // ---- Cài app (PWA) ----
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
