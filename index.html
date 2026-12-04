@@ -289,12 +289,13 @@ function setImage(src){
 
 // ---- Đổi nền: tách sản phẩm khỏi nền ngay trên máy (miễn phí, cần mạng lần đầu để tải bộ tách nền) ----
 const BGS = [
-  {k:'goc', n:'Nền gốc'}, {k:'trang', n:'Trắng', c:'#ffffff'}, {k:'studio', n:'Studio'},
-  {k:'kem', n:'Kem', c:'#f4ede3'}, {k:'hong', n:'Hồng nhạt', c:'#fbe3ea'}, {k:'xam', n:'Xám nhạt', c:'#e8e8ec'},
+  {k:'goc', n:'Nền gốc'},
   {k:'long_trang', n:'Lông trắng', fur:['#e9e6e1','#ffffff','#c4bdb3']},
   {k:'long_xam', n:'Lông xám', fur:['#9a9896','#d6d4d1','#62605d']},
   {k:'long_hong', n:'Lông hồng', fur:['#f0bccb','#ffe8ef','#cf8299']},
-  {k:'den', n:'Đen sang', c:'#161616'}, {k:'mo', n:'Làm mờ nền'}
+  {k:'long_be', n:'Lông be', fur:['#d2bb9c','#f3e4cd','#9c7f5c']},
+  {k:'long_den', n:'Lông đen', fur:['#2a2826','#6e6a66','#0c0b0a']},
+  {k:'mo', n:'Làm mờ nền'}
 ];
 // Vẽ nền thảm lông: hàng chục nghìn sợi lông ngắn sáng/tối, vẽ ở nửa độ phân giải rồi phóng lên cho mềm
 function drawFur(g, W, H, [base, light, dark]){
@@ -320,7 +321,8 @@ function drawFur(g, W, H, [base, light, dark]){
 }
 let cut = null, composed = null, remover = null, bgJob = 0;
 function renderBg(){
-  const k = cfg.bg || 'goc';
+  if(!BGS.some(b=>b.k===cfg.bg)) cfg.bg = 'goc';  // nền cũ đã bỏ thì về nền gốc
+  const k = cfg.bg;
   $('bgList').innerHTML = BGS.map(b=>`<button data-k="${b.k}" class="${b.k===k?'on':''}">${b.n}</button>`).join('');
 }
 $('bgList').onclick = (e) => { const b=e.target.closest('button'); if(b) pickBg(b.dataset.k); };
@@ -353,13 +355,10 @@ function composeSrc(){
     t.getContext('2d').drawImage(img,0,0,t.width,t.height);
     g.imageSmoothingQuality='high'; g.drawImage(t,0,0,W,H);
     g.fillStyle='rgba(255,255,255,.12)'; g.fillRect(0,0,W,H);
-  } else if(k==='studio'){
-    const gr = g.createRadialGradient(W/2,H*.42,0,W/2,H*.42,Math.max(W,H)*.75);
-    gr.addColorStop(0,'#ffffff'); gr.addColorStop(1,'#d3d3da'); g.fillStyle=gr; g.fillRect(0,0,W,H);
   } else if(b.fur){ drawFur(g, W, H, b.fur); }
   else { g.fillStyle=b.c; g.fillRect(0,0,W,H); }
   // bóng đổ nhẹ cho sản phẩm đứng trên nền
-  g.shadowColor = k==='den' ? 'rgba(0,0,0,.7)' : (k==='mo' || b.fur) ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.22)';
+  g.shadowColor = k==='long_den' ? 'rgba(0,0,0,.75)' : 'rgba(0,0,0,.35)';
   g.shadowBlur = W*0.03; g.shadowOffsetY = H*0.012;
   g.drawImage(cut,0,0); g.shadowColor='transparent';
   composed = {key:k, cut, c}; return c;
