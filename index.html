@@ -291,8 +291,33 @@ function setImage(src){
 const BGS = [
   {k:'goc', n:'Nền gốc'}, {k:'trang', n:'Trắng', c:'#ffffff'}, {k:'studio', n:'Studio'},
   {k:'kem', n:'Kem', c:'#f4ede3'}, {k:'hong', n:'Hồng nhạt', c:'#fbe3ea'}, {k:'xam', n:'Xám nhạt', c:'#e8e8ec'},
+  {k:'long_trang', n:'Lông trắng', fur:['#e9e6e1','#ffffff','#c4bdb3']},
+  {k:'long_xam', n:'Lông xám', fur:['#9a9896','#d6d4d1','#62605d']},
+  {k:'long_hong', n:'Lông hồng', fur:['#f0bccb','#ffe8ef','#cf8299']},
   {k:'den', n:'Đen sang', c:'#161616'}, {k:'mo', n:'Làm mờ nền'}
 ];
+// Vẽ nền thảm lông: hàng chục nghìn sợi lông ngắn sáng/tối, vẽ ở nửa độ phân giải rồi phóng lên cho mềm
+function drawFur(g, W, H, [base, light, dark]){
+  const w = Math.round(W/2), h = Math.round(H/2), t = document.createElement('canvas'); t.width=w; t.height=h;
+  const x = t.getContext('2d'); x.fillStyle = base; x.fillRect(0,0,w,h);
+  let seed = 7; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
+  const n = Math.round(w*h/14), L = w*0.03; x.lineCap = 'round';
+  for(let i=0;i<n;i++){
+    const px = rnd()*w, py = rnd()*h;
+    const flow = Math.sin(px/w*5 + py/h*3)*0.9 + Math.cos(py/h*7)*0.5 + (rnd()-.5)*1.4;
+    const len = L*(0.5+rnd()), bend = (rnd()-.5)*len*0.6;
+    const ex = px + Math.cos(flow)*len, ey = py + Math.sin(flow)*len;
+    const lit = rnd() < 0.55;
+    x.strokeStyle = lit ? light : dark; x.globalAlpha = lit ? 0.22+rnd()*0.3 : 0.12+rnd()*0.2;
+    x.lineWidth = Math.max(0.6, w*(0.0012+rnd()*0.0022));
+    x.beginPath(); x.moveTo(px,py); x.quadraticCurveTo((px+ex)/2+bend, (py+ey)/2-bend, ex, ey); x.stroke();
+  }
+  x.globalAlpha = 1;
+  g.imageSmoothingQuality = 'high'; g.drawImage(t,0,0,W,H);
+  // sáng giữa, tối nhẹ ở góc cho có chiều sâu
+  const v = g.createRadialGradient(W/2,H*.45,Math.min(W,H)*.2,W/2,H*.45,Math.max(W,H)*.8);
+  v.addColorStop(0,'rgba(255,255,255,.10)'); v.addColorStop(1,'rgba(0,0,0,.18)'); g.fillStyle=v; g.fillRect(0,0,W,H);
+}
 let cut = null, composed = null, remover = null, bgJob = 0;
 function renderBg(){
   const k = cfg.bg || 'goc';
@@ -331,9 +356,10 @@ function composeSrc(){
   } else if(k==='studio'){
     const gr = g.createRadialGradient(W/2,H*.42,0,W/2,H*.42,Math.max(W,H)*.75);
     gr.addColorStop(0,'#ffffff'); gr.addColorStop(1,'#d3d3da'); g.fillStyle=gr; g.fillRect(0,0,W,H);
-  } else { g.fillStyle=b.c; g.fillRect(0,0,W,H); }
+  } else if(b.fur){ drawFur(g, W, H, b.fur); }
+  else { g.fillStyle=b.c; g.fillRect(0,0,W,H); }
   // bóng đổ nhẹ cho sản phẩm đứng trên nền
-  g.shadowColor = k==='den' ? 'rgba(0,0,0,.7)' : k==='mo' ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.22)';
+  g.shadowColor = k==='den' ? 'rgba(0,0,0,.7)' : (k==='mo' || b.fur) ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.22)';
   g.shadowBlur = W*0.03; g.shadowOffsetY = H*0.012;
   g.drawImage(cut,0,0); g.shadowColor='transparent';
   composed = {key:k, cut, c}; return c;
