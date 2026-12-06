@@ -1,6 +1,6 @@
 {
-  "name": "Chụp Ảnh Gắn Giá",
-  "short_name": "Gắn Giá",
+  "name": "Chụp Ảnh Si Tuyển",
+  "short_name": "Si Tuyển",
   "description": "Chụp ảnh sản phẩm, điền size, giá, kích thước và gửi khách qua Zalo.",
   "lang": "vi",
   "start_url": "./",
