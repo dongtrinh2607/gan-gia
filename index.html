@@ -45,9 +45,9 @@
   #cam .grid{position:absolute;inset:0;pointer-events:none;
     background:linear-gradient(90deg,transparent calc(33.33% - .5px),rgba(255,255,255,.45) 33.33%,transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.45) 66.66%,transparent calc(66.66% + .5px)),
                linear-gradient(180deg,transparent calc(33.33% - .5px),rgba(255,255,255,.45) 33.33%,transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.45) 66.66%,transparent calc(66.66% + .5px))}
-  #cam .guide{position:absolute;left:8%;width:84%;top:50%;transform:translateY(-50%);max-height:80%;pointer-events:none;
+  #cam .guide{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);height:82%;aspect-ratio:3/4;max-width:92%;pointer-events:none;
     fill:rgba(255,255,255,.10);stroke:rgba(255,255,255,.9);stroke-width:1.6;stroke-linejoin:round;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
-  #cam .guide line{fill:none}
+  #cam .guide .hole{fill:rgba(0,0,0,.12);stroke-dasharray:3 3;stroke-width:1.2}
   #cam .guideTip{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
   #cam .top,#cam .bottom{display:flex;align-items:center;gap:8px;padding:10px 12px}
   #cam .top{padding-top:calc(10px + env(safe-area-inset-top))}
@@ -185,11 +185,14 @@
     <video id="camVideo" playsinline muted autoplay></video>
     <div class="frame" id="camFrame"><div class="grid hide" id="camGridLines"></div>
       <!-- Khung căn giày: đặt giày khớp hình mờ để ảnh nào cũng cùng góc, cùng cỡ -->
-      <svg class="guide hide" id="camGuideSvg" viewBox="0 0 200 120" preserveAspectRatio="xMidYMid meet">
-        <defs><path id="shoeShape" d="M16 92 C8 92 6 84 12 78 L58 64 C70 61 78 54 86 44 L100 28 C105 22 113 22 117 28 L124 40 C132 47 145 46 152 39 L164 26 C170 21 178 23 181 30 L190 70 C193 84 188 92 178 92 Z M14 84 Q100 90 190 80"/></defs>
-        <g id="gOne"><use href="#shoeShape"/></g>
-        <g id="gPair" class="hide"><use href="#shoeShape" transform="translate(18 -14) scale(.92)" opacity=".55"/><use href="#shoeShape" transform="translate(-6 6) scale(.92)"/></g>
-        <line x1="4" y1="98" x2="196" y2="98" stroke-dasharray="4 4" opacity=".7"/>
+      <!-- 2 chiếc giày đặt dọc cạnh nhau, mũi hướng lên (nhìn từ trên xuống) -->
+      <svg class="guide hide" id="camGuideSvg" viewBox="0 0 150 200" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <path id="shoeTop" d="M22 0 C34 0 42 14 43 34 C44 52 41 66 37 80 C34 92 35 104 37 118 C39 136 32 150 20 150 C8 150 2 138 4 120 C6 104 7 92 4 78 C0 60 2 40 6 24 C9 8 14 0 22 0 Z"/>
+          <path id="shoeHole" d="M21 92 C29 92 32 104 31 118 C30 131 26 138 20 138 C14 138 10 130 11 118 C12 104 14 92 21 92 Z"/>
+        </defs>
+        <g transform="translate(80 25)"><use href="#shoeTop"/><use href="#shoeHole" class="hole"/></g>
+        <g transform="translate(70 25) scale(-1 1)"><use href="#shoeTop"/><use href="#shoeHole" class="hole"/></g>
       </svg>
       <div class="guideTip hide" id="camGuideTip"></div></div>
     <div class="focus" id="camFocus"></div>
@@ -565,15 +568,13 @@ $('camNative').onclick = () => { closeCam(); $('camFile').click(); }; // dùng a
 $('camFlip').onclick = async () => { cam.facing = cam.facing==='environment' ? 'user' : 'environment'; saveCam(); try{ await startStream(); }catch{ toast('Không đổi được camera'); } };
 $('camGrid').onclick = () => { cam.grid=!cam.grid; saveCam(); syncCamUI(); };
 $('ratios').onclick = (e) => { const b=e.target.closest('button'); if(!b) return; cam.ratio=+b.dataset.r; saveCam(); syncCamUI(); layoutFrame(); };
-// Khung giày: bấm để đổi Tắt → 1 chiếc → 1 đôi
-const GUIDES = { off:'👟 Khung giày', one:'👟 1 chiếc', pair:'👟👟 1 đôi' };
-$('camGuide').onclick = () => { cam.guide = cam.guide==='off' ? 'one' : cam.guide==='one' ? 'pair' : 'off'; saveCam(); syncCamUI(); };
+// Khung giày: bật / tắt
+$('camGuide').onclick = () => { cam.guide = cam.guide==='off' ? 'on' : 'off'; saveCam(); syncCamUI(); };
 function syncCamUI(){
-  const gd = cam.guide || 'one';
-  $('camGuide').textContent = GUIDES[gd]; $('camGuide').classList.toggle('on', gd!=='off');
-  $('camGuideSvg').classList.toggle('hide', gd==='off'); $('camGuideTip').classList.toggle('hide', gd==='off');
-  $('gOne').classList.toggle('hide', gd!=='one'); $('gPair').classList.toggle('hide', gd!=='pair');
-  $('camGuideTip').textContent = gd==='pair' ? 'Đặt đôi giày nghiêng, mũi sang trái, khớp hình mờ' : 'Đặt giày nghiêng, mũi sang trái, khớp hình mờ';
+  const on = cam.guide !== 'off';
+  $('camGuide').classList.toggle('on', on);
+  $('camGuideSvg').classList.toggle('hide', !on); $('camGuideTip').classList.toggle('hide', !on);
+  $('camGuideTip').textContent = 'Đặt 2 chiếc giày dọc, mũi hướng lên, khớp hình mờ';
   $('camGrid').classList.toggle('on', cam.grid); $('camGridLines').classList.toggle('hide', !cam.grid);
   [...$('ratios').children].forEach(b=>b.classList.toggle('on', +b.dataset.r===cam.ratio));
 }
