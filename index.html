@@ -81,7 +81,7 @@
 </style>
 </head>
 <body>
-<header><b>📸 Chụp ảnh Si Tuyển</b><button id="setBtn">⚙ Tên shop</button></header>
+<header><b>📸 Chụp ảnh Si Tuyển</b><small id="hdrVer" style="opacity:.5;font-size:12px"></small><button id="setBtn">⚙ Tên shop</button></header>
 <main>
   <!-- Hướng dẫn cài app (ẩn khi đã mở dạng app) -->
   <section class="card hide" id="install">
@@ -98,6 +98,7 @@
     <label>Dãy size hay dùng (cách nhau bởi dấu phẩy)</label>
     <input type="text" id="sSizes" placeholder="35,36,37,38,39,40">
     <p class="note">Lưu trên máy này, lần sau không cần nhập lại.</p>
+    <p class="note" id="appVer"></p>
     <button style="width:100%;margin-top:10px" id="sSave">Lưu cài đặt</button>
   </section>
 
@@ -664,9 +665,27 @@ $('share').onclick = async () => {
   }
 };
 renderSizes(); renderFilters(); renderBg(); showCodeNote();
+const APP_VER = 14; // tăng cùng VERSION trong sw.js
+$('appVer').textContent = `Phiên bản ${APP_VER}`;
+$('hdrVer').textContent = 'v' + APP_VER;
 
 // ---- Cài app (PWA) ----
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+// Tự cập nhật: mỗi lần mở lại app (kể cả mở từ nền) thì hỏi bản mới; có bản mới thì tải lại trang.
+// Đang dở ảnh thì không tự tải lại để khỏi mất ảnh, chỉ nhắc.
+if ('serviceWorker' in navigator) {
+  const hadCtrl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    const check = () => reg.update().catch(()=>{});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    setInterval(check, 30*60*1000);
+  }).catch(()=>{});
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadCtrl || reloading) return;
+    if (img) { toast('Có bản mới — lưu ảnh xong thì tắt hẳn app rồi mở lại', 5000); return; }
+    reloading = true; location.reload();
+  });
+}
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 if (!standalone) {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
