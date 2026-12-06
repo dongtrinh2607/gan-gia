@@ -435,9 +435,9 @@ function rebuildBase(){
 
 const THEMES = {
   dark:{ bg:'rgba(17,17,17,.82)', ink:'#fff', mute:'rgba(255,255,255,.72)', price:'#ffd43b', pill:'rgba(255,255,255,.16)' },
-  light:{ bg:'rgba(255,255,255,.92)', ink:'#141414', mute:'#555', price:'#d6336c', pill:'#f1ece6' },
-  pink:{ bg:'rgba(214,51,108,.9)', ink:'#fff', mute:'rgba(255,255,255,.85)', price:'#fff', pill:'rgba(255,255,255,.22)' },
-  grey:{ bg:'rgba(70,70,70,.42)', ink:'#fff', mute:'rgba(255,255,255,.88)', price:'#fff', pill:'rgba(255,255,255,.24)', blur:true },
+  light:{ bg:'rgba(255,255,255,.92)', ink:'#141414', mute:'#555', price:'#ffd43b', pill:'#f1ece6', priceStroke:true },
+  pink:{ bg:'rgba(214,51,108,.9)', ink:'#fff', mute:'rgba(255,255,255,.85)', price:'#ffd43b', pill:'rgba(255,255,255,.22)', priceStroke:true },
+  grey:{ bg:'rgba(70,70,70,.42)', ink:'#fff', mute:'rgba(255,255,255,.88)', price:'#ffd43b', pill:'rgba(255,255,255,.24)', blur:true },
   none:{ bg:null, ink:'#fff', mute:'rgba(255,255,255,.92)', price:'#ffd43b', pill:'rgba(0,0,0,.32)', shadow:true },
 };
 
@@ -485,7 +485,10 @@ function draw(){
   let y = by + pad*0.7; g.textBaseline='top';
   for(const l of lines){
     if(l==='price'){
-      if(price){ g.fillStyle=t.price; g.font=font(8,800); g.fillText(price, bx+pad, y); }
+      if(price){ g.fillStyle=t.price; g.font=font(8,800);
+        // giá luôn vàng; nền khung sáng thì viền nâu đậm cho vàng vẫn rõ
+        if(t.priceStroke){ g.save(); g.lineJoin='round'; g.lineWidth=1.1*u; g.strokeStyle='rgba(60,30,0,.85)'; g.strokeText(price, bx+pad, y); g.restore(); }
+        g.fillText(price, bx+pad, y); }
       if(code){ g.fillStyle=t.mute; g.font=font(4.2,600); g.textAlign='right'; g.fillText('Mã: '+code, bx+bw-pad, y+2.6*u); g.textAlign='left'; }
     }
     if(l==='size'){
