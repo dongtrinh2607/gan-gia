@@ -45,6 +45,10 @@
   #cam .grid{position:absolute;inset:0;pointer-events:none;
     background:linear-gradient(90deg,transparent calc(33.33% - .5px),rgba(255,255,255,.45) 33.33%,transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.45) 66.66%,transparent calc(66.66% + .5px)),
                linear-gradient(180deg,transparent calc(33.33% - .5px),rgba(255,255,255,.45) 33.33%,transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.45) 66.66%,transparent calc(66.66% + .5px))}
+  #cam .guide{position:absolute;left:8%;width:84%;top:50%;transform:translateY(-50%);max-height:80%;pointer-events:none;
+    fill:rgba(255,255,255,.10);stroke:rgba(255,255,255,.9);stroke-width:1.6;stroke-linejoin:round;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
+  #cam .guide line{fill:none}
+  #cam .guideTip{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
   #cam .top,#cam .bottom{display:flex;align-items:center;gap:8px;padding:10px 12px}
   #cam .top{padding-top:calc(10px + env(safe-area-inset-top))}
   #cam .bottom{flex-direction:column;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
@@ -135,8 +139,11 @@
 
     <div class="grid2">
       <div><label>Giá bán</label><input type="tel" id="price" placeholder="VD: 250 hoặc 250000" inputmode="numeric"></div>
-      <div><label>Mã sản phẩm</label><input type="text" id="code" placeholder="VD: CG-012"></div>
+      <div><label>Mã sản phẩm <span style="font-weight:500">(tự tăng)</span></label>
+        <div style="display:flex;gap:6px"><input type="text" id="code" placeholder="Vip 01" style="min-width:0">
+          <button id="codeReset" title="Đánh số lại từ Vip 01" style="flex:none;padding:0 10px;font-size:13px">↺ 01</button></div></div>
     </div>
+    <p class="note" id="codeNote"></p>
 
     <label>Kích thước / thông số</label>
     <input type="text" id="dims" placeholder="VD: Gót cao 7cm · Mũi nhọn · Da PU">
@@ -169,13 +176,22 @@
     <button id="camClose">✕</button>
     <button id="camNative">📱 Camera máy</button>
     <span class="sp"></span>
+    <button id="camGuide">👟 Khung giày</button>
     <button id="camGrid">▦ Lưới</button>
     <button id="camTorch" class="hide">⚡ Đèn</button>
     <button id="camFlip">🔄</button>
   </div>
   <div class="view" id="camView">
     <video id="camVideo" playsinline muted autoplay></video>
-    <div class="frame" id="camFrame"><div class="grid hide" id="camGridLines"></div></div>
+    <div class="frame" id="camFrame"><div class="grid hide" id="camGridLines"></div>
+      <!-- Khung căn giày: đặt giày khớp hình mờ để ảnh nào cũng cùng góc, cùng cỡ -->
+      <svg class="guide hide" id="camGuideSvg" viewBox="0 0 200 120" preserveAspectRatio="xMidYMid meet">
+        <defs><path id="shoeShape" d="M16 92 C8 92 6 84 12 78 L58 64 C70 61 78 54 86 44 L100 28 C105 22 113 22 117 28 L124 40 C132 47 145 46 152 39 L164 26 C170 21 178 23 181 30 L190 70 C193 84 188 92 178 92 Z M14 84 Q100 90 190 80"/></defs>
+        <g id="gOne"><use href="#shoeShape"/></g>
+        <g id="gPair" class="hide"><use href="#shoeShape" transform="translate(18 -14) scale(.92)" opacity=".55"/><use href="#shoeShape" transform="translate(-6 6) scale(.92)"/></g>
+        <line x1="4" y1="98" x2="196" y2="98" stroke-dasharray="4 4" opacity=".7"/>
+      </svg>
+      <div class="guideTip hide" id="camGuideTip"></div></div>
     <div class="focus" id="camFocus"></div>
     <div class="flash" id="camFlash"></div>
   </div>
@@ -224,6 +240,16 @@ $('sizes').onclick=(e)=>{ const b=e.target.closest('.chip'); if(!b) return; cons
 function seg(id,key){ const el=$(id); [...el.children].forEach(b=>b.classList.toggle('on',b.dataset.v===cfg[key]));
   el.onclick=(e)=>{ const b=e.target.closest('button'); if(!b) return; cfg[key]=b.dataset.v; [...el.children].forEach(x=>x.classList.toggle('on',x===b)); draw(); persist(); }; }
 seg('pos','pos'); seg('theme','theme');
+
+// ---- Mã tự tăng: mỗi ảnh mới nhận mã Vip 01, Vip 02, ... ----
+cfg.codeNext = cfg.codeNext || 1;
+const vipCode = (n) => 'Vip ' + String(n).padStart(2,'0');
+function showCodeNote(){ $('codeNote').textContent = `Ảnh chụp tiếp theo sẽ là ${vipCode(cfg.codeNext)}. Sửa số trong ô thì các ảnh sau đếm tiếp từ số đó.`; }
+function nextCode(){ $('code').value = vipCode(cfg.codeNext); cfg.codeNext++; persist(); showCodeNote(); }
+$('code').addEventListener('input', () => {  // gõ tay "Vip 15" → ảnh sau là Vip 16
+  const m = $('code').value.match(/(\d+)\s*$/); if(m){ cfg.codeNext = +m[1] + 1; persist(); showCodeNote(); }
+});
+$('codeReset').onclick = () => { cfg.codeNext = 1; if(img){ nextCode(); draw(); } else { $('code').value=''; persist(); showCodeNote(); } toast('Đánh số lại từ Vip 01'); };
 
 function fmtPrice(v){
   let n = String(v).toLowerCase().replace(/[^\dk.,]/g,'');
@@ -280,7 +306,7 @@ function pickFilter(k, {apply=true}={}){
 ['camFilters','adjFilters'].forEach(id=>$(id).onclick=(e)=>{ const b=e.target.closest('button'); if(b) pickFilter(b.dataset.k); });
 
 function setImage(src){
-  img = src; cut = null; composed = null; pickFilter(cfg.filter);
+  img = src; cut = null; composed = null; nextCode(); pickFilter(cfg.filter);
   rebuildBase(); draw(); ['save','share','next'].forEach(id=>$(id).disabled=false);
   $('adjCard').classList.remove('hide');
   $('stage').scrollIntoView({behavior:'smooth',block:'start'});
@@ -513,9 +539,9 @@ function draw(){
 }
 
 // ---- Camera trong app ----
-const cam = { stream:null, track:null, facing:'environment', ratio:0.75, grid:false, torch:false };
+const cam = { stream:null, track:null, facing:'environment', ratio:0.75, grid:false, torch:false, guide:'one' };
 try { Object.assign(cam, JSON.parse(localStorage.getItem('gangia_cam')||'{}'), {stream:null,track:null,torch:false}); } catch {}
-const saveCam = () => { try { localStorage.setItem('gangia_cam', JSON.stringify({facing:cam.facing, ratio:cam.ratio, grid:cam.grid})); } catch {} };
+const saveCam = () => { try { localStorage.setItem('gangia_cam', JSON.stringify({facing:cam.facing, ratio:cam.ratio, grid:cam.grid, guide:cam.guide})); } catch {} };
 
 async function openCam(){
   if(!navigator.mediaDevices?.getUserMedia){ $('camFile').click(); return; } // máy không hỗ trợ → dùng camera của máy
@@ -539,7 +565,15 @@ $('camNative').onclick = () => { closeCam(); $('camFile').click(); }; // dùng a
 $('camFlip').onclick = async () => { cam.facing = cam.facing==='environment' ? 'user' : 'environment'; saveCam(); try{ await startStream(); }catch{ toast('Không đổi được camera'); } };
 $('camGrid').onclick = () => { cam.grid=!cam.grid; saveCam(); syncCamUI(); };
 $('ratios').onclick = (e) => { const b=e.target.closest('button'); if(!b) return; cam.ratio=+b.dataset.r; saveCam(); syncCamUI(); layoutFrame(); };
+// Khung giày: bấm để đổi Tắt → 1 chiếc → 1 đôi
+const GUIDES = { off:'👟 Khung giày', one:'👟 1 chiếc', pair:'👟👟 1 đôi' };
+$('camGuide').onclick = () => { cam.guide = cam.guide==='off' ? 'one' : cam.guide==='one' ? 'pair' : 'off'; saveCam(); syncCamUI(); };
 function syncCamUI(){
+  const gd = cam.guide || 'one';
+  $('camGuide').textContent = GUIDES[gd]; $('camGuide').classList.toggle('on', gd!=='off');
+  $('camGuideSvg').classList.toggle('hide', gd==='off'); $('camGuideTip').classList.toggle('hide', gd==='off');
+  $('gOne').classList.toggle('hide', gd!=='one'); $('gPair').classList.toggle('hide', gd!=='pair');
+  $('camGuideTip').textContent = gd==='pair' ? 'Đặt đôi giày nghiêng, mũi sang trái, khớp hình mờ' : 'Đặt giày nghiêng, mũi sang trái, khớp hình mờ';
   $('camGrid').classList.toggle('on', cam.grid); $('camGridLines').classList.toggle('hide', !cam.grid);
   [...$('ratios').children].forEach(b=>b.classList.toggle('on', +b.dataset.r===cam.ratio));
 }
@@ -628,7 +662,7 @@ $('share').onclick = async () => {
     download(b); toast('Đã lưu ảnh — mở Zalo/Messenger và gửi ảnh vừa lưu');
   }
 };
-renderSizes(); renderFilters(); renderBg();
+renderSizes(); renderFilters(); renderBg(); showCodeNote();
 
 // ---- Cài app (PWA) ----
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
